@@ -1,12 +1,13 @@
-# JCVI: A Versatile Toolkit for Comparative Genomics Analysis
+# JCVI: Joint Comparative Visualization and Inference
 
 [![Latest PyPI version](https://img.shields.io/pypi/v/jcvi.svg)](https://pypi.python.org/pypi/jcvi)
 [![bioconda](https://img.shields.io/badge/install%20with-bioconda-brightgreen.svg?style=flat)](http://bioconda.github.io/recipes/jcvi/README.html?highlight=jcvi)
 [![Github Actions](https://github.com/tanghaibao/jcvi/workflows/build/badge.svg)](https://github.com/tanghaibao/jcvi/actions)
 [![Downloads](https://pepy.tech/badge/jcvi)](https://pepy.tech/project/jcvi)
 
-Collection of Python libraries to parse bioinformatics files, or perform
-computation related to assembly, annotation, and comparative genomics.
+JCVI is a Python toolkit for comparative genomics, with libraries for parsing
+bioinformatics files and performing genome assembly, annotation, synteny analysis,
+and visualization.
 
 |         |                                                                  |
 | ------- | ---------------------------------------------------------------- |

@@ -30,3 +30,12 @@ class TestCblast(unittest.TestCase):
         query, subject = self.b.query, self.b.subject
         self.b.query, self.b.subject = subject, query
         assert str(self.b).startswith("Os08g13650")
+
+    def test_str_keeps_score(self):
+        from jcvi.formats.cblast import BlastLine
+
+        for score in (54.0, 1234.0, 1234567.0):
+            b = BlastLine(
+                f"q\ts\t92.31\t39\t3\t0\t2273\t2311\t3237\t3199\t0.001\t{score}"
+            )
+            assert BlastLine(str(b)).score == score

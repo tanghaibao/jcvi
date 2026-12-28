@@ -50,7 +50,8 @@ class BlastLine(object):
             self.orientation = "-"
         if self.sstart > self.sstop:
             self.sstart, self.sstop = self.sstop, self.sstart
-            self.orientation = "-"
+            # If both are reversed, they are on the same strand
+            self.orientation = "+" if self.orientation == "-" else "-"
 
     @property
     def has_score(self):

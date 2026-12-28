@@ -6,61 +6,19 @@ Cythonized (fast) version of BlastLine
 Stolen from brentp's biostuff (thanks):
 <https://github.com/brentp/bpbio/blob/master/biostuff/biostuff/cblastline.pyx>
 """
-import sys
-
-from libc.stdio cimport EOF, FILE, fclose, fgets, fopen, fscanf, rewind, sprintf, sscanf
-from libc.string cimport strcpy
+from libc.stdio cimport sscanf
 
 
-cdef const char *blast_format = "%s\t%s\t%f\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%lf\t%f"
-cdef const char *blast_format_line = "%s\t%s\t%f\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%lf\t%f\n"
-cdef const char *blast_output = "%s\t%s\t%.2f\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%.2g\t%.7g"
-cdef const char *bed_output = "%s\t%d\t%d\t%s:%d-%d\t%.2g\t%c"
+# %n records where each name starts and ends, so names can be of any length
+cdef const char *blast_format = " %n%*s%n %n%*s%n\t%f\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%lf\t%f"
+cdef str blast_output = "%s\t%s\t%.2f\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%.2g\t%.7g"
+cdef str bed_output = "%s\t%d\t%d\t%s:%d-%d\t%.2g\t%s"
 
-
-cdef class Blast:
-    cdef:
-        FILE* fh
-        object filename
-
-    def __cinit__(self, char* filename):
-        self.fh = fopen(filename, 'r')
-        self.filename = filename
-
-    def __iter__(self):
-        rewind(self.fh)
-        return self
-
-    def __next__(self):
-        cdef:
-            float pct = 0.0, evalue = 0.0, bit = 0.0
-            char qname[128]
-            char sname[128]
-            int hlen, nmiss, ngap, qstart, qstop, sstart, sstop
-            char *tmp
-            int success
-
-        success = fscanf(self.fh, blast_format_line, qname, sname, \
-                         &pct, &hlen, &nmiss, &ngap, &qstart, &qstop,\
-                         &sstart, &sstop, &evalue, &bit )
-        if success == EOF:
-            raise StopIteration
-        return create_blast_line(qname, sname, pct, hlen, nmiss, ngap,
-                        qstart, qstop, sstart, sstop, evalue, bit)
-
-    def __dealloc__(self):
-        fclose(self.fh)
-
-    def __repr__(self):
-        return "Blast('%s')" % (self.filename, )
 
 # Python 2 and 3 differ in str and unicode handling
 # https://github.com/PySlurm/pyslurm/wiki/Strings-and-bytes-in-Cython
 cdef bytes c_str(str s):
     return s.encode("UTF-8")
-
-cdef str py_str(bytes s):
-    return s.decode("UTF-8", "replace")
 
 
 cdef class BlastLine:
@@ -82,34 +40,26 @@ cdef class BlastLine:
                  'qseqid', 'sseqid', 'qi', 'si', 'orientation')
 
     cdef public:
-        char _query[128]
-        char _subject[128]
+        str query, subject, orientation
         int hitlen, nmismatch, ngaps, qstart, qstop, sstart, sstop
         float pctid, score
         double evalue
         object qseqid, sseqid
         int qi, si
-        char orientation
-
-    property query:
-        def __get__(self):
-            return py_str(self._query)
-        def __set__(self, val: str):
-            strcpy(self._query, c_str(val))
-
-    property subject:
-        def __get__(self):
-            return py_str(self._subject)
-        def __set__(self, val: str):
-            strcpy(self._subject, c_str(val))
 
     def __init__(self, s):
-        sline = c_str(s)
-        sscanf(sline, blast_format, self._query, self._subject,
+        cdef:
+            bytes encoded = c_str(s)
+            const char *sline = encoded
+            int qbeg = 0, qend = 0, sbeg = 0, send = 0
+
+        sscanf(sline, blast_format, &qbeg, &qend, &sbeg, &send,
                 &self.pctid, &self.hitlen, &self.nmismatch, &self.ngaps,
                 &self.qstart, &self.qstop,
                 &self.sstart, &self.sstop,
                 &self.evalue, &self.score)
+        self.query = sline[qbeg:qend].decode("UTF-8", "replace")
+        self.subject = sline[sbeg:send].decode("UTF-8", "replace")
 
         self.orientation = '+'
         if self.qstart > self.qstop:
@@ -117,7 +67,8 @@ cdef class BlastLine:
             self.orientation = '-'
         if self.sstart > self.sstop:
             self.sstart, self.sstop = self.sstop, self.sstart
-            self.orientation = '-'
+            # If both are reversed, they are on the same strand
+            self.orientation = '+' if self.orientation == '-' else '-'
 
     def __richcmp__(BlastLine self, BlastLine other, size_t op):
         if op == 2: # ==
@@ -142,18 +93,15 @@ cdef class BlastLine:
                 (self.query, self.subject, self.evalue, self.score)
 
     def __str__(self):
-        args = [getattr(self, attr) for attr in BlastLine.__slots__[:12]]
+        cdef int sstart = self.sstart, sstop = self.sstop
         if self.orientation == '-':
-            args[8], args[9] = args[9], args[8]
+            sstart, sstop = sstop, sstart
 
-        cdef char result[512]
-        sprintf(result, blast_output, self._query, self._subject,
+        return blast_output % (self.query, self.subject,
             self.pctid, self.hitlen, self.nmismatch, self.ngaps,
             self.qstart, self.qstop,
-            self.sstart, self.sstop,
+            sstart, sstop,
             self.evalue, self.score)
-
-        return py_str(result)
 
     @property
     def has_score(self):
@@ -174,37 +122,7 @@ cdef class BlastLine:
 
     @property
     def bedline(self):
-        cdef char result[512]
-        sprintf(result, bed_output,
-                self._subject, self.sstart - 1, self.sstop,
-                self._query, self.qstart, self.qstop,
+        return bed_output % (
+                self.subject, self.sstart - 1, self.sstop,
+                self.query, self.qstart, self.qstop,
                 self.score, self.orientation)
-
-        return py_str(result)
-
-    def __reduce__(self):
-        return create_blast_line, (
-            self.query, self.subject, self.pctid, self.hitlen, self.nmismatch,
-            self.ngaps, self.qstart, self.qstop, self.sstart, self.sstop,
-            self.evalue, self.score)
-
-
-cdef BlastLine create_blast_line(char *query, char *subject, float pctid, int hitlen,
-                       int nmismatch, int ngaps, int qstart, int qstop,
-                       int sstart, int sstop, float evalue, float score):
-    """ Factory method.
-    """
-    cdef BlastLine b = BlastLine.__new__(BlastLine)
-    b.query = query
-    b.subject = subject
-    b.pctid = pctid
-    b.hitlen = hitlen
-    b.nmismatch = nmismatch
-    b.ngaps = ngaps
-    b.qstart = qstart
-    b.qstop = qstop
-    b.sstart = sstart
-    b.sstop = sstop
-    b.evalue = evalue
-    b.score = score
-    return b

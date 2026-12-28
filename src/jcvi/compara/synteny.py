@@ -1609,7 +1609,8 @@ def mcscan(args):
         tracks.append(selected)
         selected = set(x.id for x in selected)
         if trackids:
-            print(",".join(str(x) for x in sorted(selected)), file=fwlog)
+            block_ids = set(x % len(ac.blocks) for x in selected)
+            print(",".join(str(x) for x in sorted(block_ids)), file=fwlog)
 
         ranges = [x for x in ranges if x.id not in selected]
         msg = "Chain {0}: score={1}".format(iteration, score)

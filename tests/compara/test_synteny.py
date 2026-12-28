@@ -70,3 +70,33 @@ def test_process_blast_for_liftover(tmp_path):
     assert accepted == {("g10", "g11"): "50"}
     assert list(all_hits) == [("chr1", "chr1")]
     assert all_hits[("chr1", "chr1")].tolist() == [[0, 1, 50], [2, 3, 70]]
+
+
+def test_mcscan_self_comparison_keeps_all_blocks(tmp_path):
+    from jcvi.compara.synteny import mcscan
+
+    bed = tmp_path / "a.bed"
+    bed.write_text(
+        "".join(f"chr1\t{i * 100}\t{i * 100 + 50}\tg{i}\n" for i in range(30))
+    )
+    # Triplicated region: g0-g4, g10-g14 and g20-g24 all match each other
+    blocks = [(0, 10), (10, 20), (0, 20)]
+    anchors = tmp_path / "a.a.anchors"
+    anchors.write_text(
+        "".join(
+            "###\n" + "".join(f"g{a + i}\tg{b + i}\t50\n" for i in range(5))
+            for a, b in blocks
+        )
+    )
+    outfile = tmp_path / "a.blocks"
+    mcscan([str(bed), str(anchors), "--trackids", f"--outfile={outfile}"])
+
+    rows = [row.split() for row in outfile.read_text().splitlines()]
+    matches = {gene: {x for x in atoms if x != "."} for gene, *atoms in rows}
+    for i in range(5):
+        copies = {f"g{i}", f"g{i + 10}", f"g{i + 20}"}
+        for gene in copies:
+            assert matches[gene] == copies - {gene}
+
+    tracks = (tmp_path / "a.blocks.tracks").read_text().splitlines()
+    assert {x for row in tracks for x in row.split(",")} == {"0", "1", "2"}

@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: UTF-8 -*-
 
+import pickle
 import unittest
 
 import pytest
@@ -41,3 +42,23 @@ class TestCblast(unittest.TestCase):
                 f"q\ts\t92.31\t39\t3\t0\t2273\t2311\t3237\t3199\t0.001\t{score}"
             )
             assert BlastLine(str(b)).score == pytest.approx(score)
+
+    def test_long_names(self):
+        from jcvi.formats.cblast import BlastLine
+
+        for size in (127, 128, 600):
+            query, subject = "q" * size, "s" * size
+            b = BlastLine(
+                f"{query}\t{subject}\t92.31\t39\t3\t0\t2273\t2311\t3199\t3237\t0.001\t54.0"
+            )
+            assert (b.query, b.subject, b.hitlen) == (query, subject, 39)
+            assert str(b).split("\t")[:2] == [query, subject]
+            assert str(b.swapped).split("\t")[:2] == [subject, query]
+            assert b.bedline.startswith(f"{subject}\t3198\t3237\t{query}:2273-2311\t")
+            b.query, b.subject = subject, query
+            assert (b.query, b.subject, b.hitlen) == (subject, query, 39)
+
+    def test_pickle(self):
+        b = pickle.loads(pickle.dumps(self.b))
+        assert str(b) == str(self.b)
+        assert b.orientation == self.b.orientation

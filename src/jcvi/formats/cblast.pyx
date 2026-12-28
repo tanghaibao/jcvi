@@ -12,7 +12,7 @@ from libc.stdio cimport sscanf
 # %n records where each name starts and ends, so names can be of any length
 cdef const char *blast_format = " %n%*s%n %n%*s%n\t%f\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%lf\t%f"
 cdef str blast_output = "%s\t%s\t%.2f\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%.2g\t%.7g"
-cdef str bed_output = "%s\t%d\t%d\t%s:%d-%d\t%.2g\t%c"
+cdef str bed_output = "%s\t%d\t%d\t%s:%d-%d\t%.2g\t%s"
 
 
 # Python 2 and 3 differ in str and unicode handling
@@ -40,13 +40,12 @@ cdef class BlastLine:
                  'qseqid', 'sseqid', 'qi', 'si', 'orientation')
 
     cdef public:
-        str query, subject
+        str query, subject, orientation
         int hitlen, nmismatch, ngaps, qstart, qstop, sstart, sstop
         float pctid, score
         double evalue
         object qseqid, sseqid
         int qi, si
-        char orientation
 
     def __init__(self, s):
         cdef:
@@ -68,7 +67,8 @@ cdef class BlastLine:
             self.orientation = '-'
         if self.sstart > self.sstop:
             self.sstart, self.sstop = self.sstop, self.sstart
-            self.orientation = '-'
+            # If both are reversed, they are on the same strand
+            self.orientation = '+' if self.orientation == '-' else '-'
 
     def __richcmp__(BlastLine self, BlastLine other, size_t op):
         if op == 2: # ==
@@ -93,14 +93,14 @@ cdef class BlastLine:
                 (self.query, self.subject, self.evalue, self.score)
 
     def __str__(self):
-        args = [getattr(self, attr) for attr in BlastLine.__slots__[:12]]
+        cdef int sstart = self.sstart, sstop = self.sstop
         if self.orientation == '-':
-            args[8], args[9] = args[9], args[8]
+            sstart, sstop = sstop, sstart
 
         return blast_output % (self.query, self.subject,
             self.pctid, self.hitlen, self.nmismatch, self.ngaps,
             self.qstart, self.qstop,
-            self.sstart, self.sstop,
+            sstart, sstop,
             self.evalue, self.score)
 
     @property

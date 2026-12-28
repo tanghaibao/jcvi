@@ -3,6 +3,7 @@
 
 import pickle
 import unittest
+from importlib import import_module
 
 import pytest
 
@@ -62,3 +63,27 @@ class TestCblast(unittest.TestCase):
         b = pickle.loads(pickle.dumps(self.b))
         assert str(b) == str(self.b)
         assert b.orientation == self.b.orientation
+
+
+@pytest.mark.parametrize("module", ["cblast", "pyblast"])
+@pytest.mark.parametrize(
+    "coords,expected,orientation",
+    [
+        ("10 20 30 40", "10 20 30 40", "+"),
+        ("10 20 40 30", "10 20 40 30", "-"),
+        ("20 10 30 40", "10 20 40 30", "-"),
+        ("20 10 40 30", "10 20 30 40", "+"),
+    ],
+)
+def test_orientation(module, coords, expected, orientation):
+    BlastLine = import_module(f"jcvi.formats.{module}").BlastLine
+
+    fields = ["q", "s", "92.31", "39", "3", "0", *coords.split(), "0.001", "54.0"]
+    b = BlastLine("\t".join(fields))
+    assert b.orientation == orientation
+    assert (b.qstart, b.qstop, b.sstart, b.sstop) == (10, 20, 30, 40)
+    assert str(b).split("\t")[6:10] == expected.split()
+    assert BlastLine(str(b)).orientation == orientation
+    assert b.swapped.orientation == orientation
+    assert str(b.swapped.swapped).split("\t")[6:10] == expected.split()
+    assert b.bedline.split("\t")[-1] == orientation

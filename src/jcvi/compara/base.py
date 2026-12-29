@@ -27,7 +27,13 @@ class AnchorFile(BaseFile):
                 yield a, b, block_id
 
     def make_ranges(self, order, clip=10):
-        """Prepare anchors information into a set of ranges for chaining"""
+        """Prepare anchors information into a set of ranges for chaining
+
+        When both genes of a block are in `order` (e.g. self comparison), the
+        block gives two ranges that are chained separately. Range `i` lists
+        block `i` as query to subject, and range `i + len(self.blocks)` lists
+        the same block as subject to query.
+        """
         ranges = []
         block_pairs = defaultdict(dict)
         blocks = self.blocks
@@ -45,7 +51,7 @@ class AnchorFile(BaseFile):
 
             # is_self comparison
             q, s = s, q
-            r = make_range(q, s, t, i, order, block_pairs, clip=clip)
+            r = make_range(q, s, t, i + len(blocks), order, block_pairs, clip=clip)
             ranges.append(r)
         return ranges, block_pairs
 

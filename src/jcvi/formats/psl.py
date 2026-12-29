@@ -52,7 +52,7 @@ class PslLine(object):
             self.qBaseInsert,
             self.tNumInsert,
             self.tBaseInsert,
-            self.strand,
+            self.qstrand + self.strand,
             self.qName,
             self.qSize,
             self.qStart,
@@ -62,9 +62,11 @@ class PslLine(object):
             self.tStart,
             self.tEnd,
             self.blockCount,
-            self.blockSizes,
-            self.qStarts,
-            self.tStarts,
+        ]
+        # PSL lists end with a trailing comma
+        args += [
+            "".join(f"{x}," for x in v)
+            for v in (self.blockSizes, self.qStarts, self.tStarts)
         ]
 
         s = "\t".join(str(x) for x in args)

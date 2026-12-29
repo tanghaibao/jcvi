@@ -112,8 +112,9 @@ class BedLine(object):
         self.start, self.end = start, end
         assert self.start <= self.end, "start={0} end={1}".format(self.start, self.end)
 
-        if self.strand:
-            strand = {"+": "-", "-": "+"}[self.strand]
+        # "." (unknown strand) stays as it is
+        if self.strand in ("+", "-"):
+            self.strand = {"+": "-", "-": "+"}[self.strand]
 
     def gffline(self, type="match", source="default"):
         score = (

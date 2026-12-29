@@ -3748,12 +3748,8 @@ def bed12(args):
         name = f.id
         score = 0
         strand = f.strand
-        # When there is no thick part, thickStart and thickEnd are usually set
-        # to the chromStart position
-        # <https://genome.ucsc.edu/FAQ/FAQformat.html>
-        thickStart = chromStart
-        thickEnd = chromStart
         blocks = []
+        thicks = []
 
         for c in g.children(name, 1):
             cstart, cend = c.start - 1, c.stop
@@ -3764,8 +3760,14 @@ def bed12(args):
                 blocks.append((blockStart, blockSize))
 
             elif c.featuretype == thick:
-                thickStart = min(thickStart, cstart)
-                thickEnd = max(thickEnd, cend)
+                thicks.append((cstart, cend))
+
+        # When there is no thick part, thickStart and thickEnd are usually set
+        # to the chromStart position
+        # <https://genome.ucsc.edu/FAQ/FAQformat.html>
+        thickStart, thickEnd = (
+            range_minmax(thicks) if thicks else (chromStart, chromStart)
+        )
 
         blocks.sort()
         blockStarts, blockSizes = zip(*blocks)

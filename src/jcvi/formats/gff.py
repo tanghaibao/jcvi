@@ -223,14 +223,16 @@ class GffLine(object):
         for tag, val in self.attributes.items():
             if not val and skipEmpty:
                 continue
-            val = ",".join(val)
+            multiple = urlquote and tag in multiple_gff_attributes
+            if multiple:
+                # escape the commas inside each value, not the ones between values
+                val = ",".join(quote(x, safe=safechars) for x in val)
+            else:
+                val = ",".join(val)
             val = '"{0}"'.format(val) if (" " in val and (not gff3)) or gtf else val
             equal = "=" if gff3 else " "
-            if urlquote:
-                sc = safechars
-                if tag in multiple_gff_attributes:
-                    sc += ","
-                val = quote(val, safe=sc)
+            if urlquote and not multiple:
+                val = quote(val, safe=safechars)
             attributes.append(equal.join((tag, val)))
 
         self.attributes_text = sep.join(attributes)
@@ -462,10 +464,16 @@ def make_attributes(s, gff3=True, keep_attr_order=True):
         with the string 'PlusSign' to prevent urlparse.parse_qsl() from
         replacing the '+' sign with a space
         """
-        s = s.replace("+", "PlusSign")
+        s = s.replace("+", "PlusSign").replace("%", "%25")
         d = parse_qs(s, separator=";", keep_attr_order=keep_attr_order)
-        for key in d:
-            d[key][0] = unquote(d[key][0].replace("PlusSign", "+").replace('"', ""))
+        # split on "," before decoding, so an escaped comma (%2C) stays in its value
+        for key, val in d.items():
+            d[key] = [
+                unquote(v.replace("PlusSign", "+"))
+                for x in val
+                for v in x.replace('"', "").split(",")
+            ]
+        return d
     else:
         attributes = s.split(";")
         d = DefaultOrderedDict(list) if keep_attr_order else defaultdict(list)

@@ -22,6 +22,16 @@ from jcvi.formats.gff import DefaultOrderedDict, GffLine, make_attributes
             DefaultOrderedDict(ID=["cds00002"], Parent=["mRNA00002"]),
         ),
         (
+            "ID=g1;Alias=x%2Cy,z;product=alpha%2C mitochondrial;Note=1+1%3D2",
+            True,
+            DefaultOrderedDict(
+                ID=["g1"],
+                Alias=["x,y", "z"],
+                product=["alpha, mitochondrial"],
+                Note=["1+1=2"],
+            ),
+        ),
+        (
             'Gene 22240.t000374; Note "Carbonic anhydrase"',
             False,
             DefaultOrderedDict(Gene=["22240.t000374"], Note=["Carbonic anhydrase"]),
@@ -71,3 +81,10 @@ def test_make_attributes(attr, gff3, expected):
 def test_parent_key(gff3_line, parent_key, expected):
     gff3_line = GffLine(gff3_line, parent_key=parent_key)
     assert gff3_line.parent == expected
+
+
+def test_update_attributes_escaped_comma():
+    attrs = "ID=g1;Alias=x%2Cy,z;product=alpha%2C mitochondrial;Dbxref=A:1,B:2"
+    g = GffLine("chr1\tsrc\tgene\t1\t100\t.\t+\t.\t" + attrs)
+    g.update_attributes()
+    assert g.attributes_text == attrs

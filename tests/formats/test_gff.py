@@ -10,7 +10,7 @@
 
 import pytest
 
-from jcvi.formats.gff import DefaultOrderedDict, GffLine, make_attributes
+from jcvi.formats.gff import DefaultOrderedDict, GffLine, format, make_attributes
 
 
 @pytest.mark.parametrize(
@@ -88,3 +88,18 @@ def test_update_attributes_escaped_comma():
     g = GffLine("chr1\tsrc\tgene\t1\t100\t.\t+\t.\t" + attrs)
     g.update_attributes()
     assert g.attributes_text == attrs
+
+
+def test_format_add_attribute_multiple_values(tmp_path):
+    gff = tmp_path / "in.gff"
+    gff.write_text("chr1\tsrc\tgene\t1\t100\t.\t+\t.\tID=g1\n")
+    terms = tmp_path / "Ontology_term.txt"
+    terms.write_text("g1\tGO:0008150,GO:0003674\n")
+    product = tmp_path / "product.txt"
+    product.write_text("g1\talpha, beta\n")
+    out = tmp_path / "out.gff"
+    format([str(gff), f"--add_attribute={terms},{product}", f"--outfile={out}"])
+    row = out.read_text().splitlines()[-1]
+    assert row.split("\t")[8] == (
+        "ID=g1;Ontology_term=GO:0008150,GO:0003674;product=alpha%2C beta"
+    )

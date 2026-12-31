@@ -1762,7 +1762,11 @@ def format(args):
             attr_name = op.basename(fn).rsplit(".", 1)[0]
             if attr_name not in reserved_gff_attributes:
                 attr_name = attr_name.lower()
-            attr_values[attr_name] = DictFile(fn, delimiter="\t", strict=strict)
+            values = DictFile(fn, delimiter="\t", strict=strict)
+            if attr_name in multiple_gff_attributes:
+                # "," separates the values of these tags
+                values = {k: v.split(",") for k, v in values.items()}
+            attr_values[attr_name] = values
             mod_attrs.add(attr_name)
     if dbxref_files:
         dbxref_values = {}

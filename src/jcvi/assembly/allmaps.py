@@ -7,7 +7,7 @@ Scaffold Ordering with Weighted Maps.
 
 from collections import Counter, defaultdict
 from functools import partial
-from itertools import combinations, product
+from itertools import combinations, groupby, product
 import os
 import os.path as op
 import sys
@@ -253,6 +253,16 @@ class ScaffoldOO(object):
         xs = self.get_markers(lg, scaffold, orientation=orientation)
         return [self.function(x) for x in xs]
 
+    def get_position_series(self, lg, scaffold):
+        """
+        One value per physical position, as tied markers give no orientation.
+        """
+        series = []
+        for _, markers in groupby(self.get_markers(lg, scaffold), lambda x: x.pos):
+            xs = [self.function(x) for x in markers]
+            series.append(xs[0] if len(xs) == 1 else np.median(xs))
+        return series
+
     def prepare_linkage_groups(self):
         self.linkage_groups = []
         for lg in self.lgs:
@@ -369,7 +379,7 @@ class ScaffoldOO(object):
         scaffolds = self.scaffolds
         for mlg in self.linkage_groups:
             mapname = mlg.mapname
-            series = mlg.series
+            series = {s: self.get_position_series(mlg.lg, s) for s in mlg.series}
             if mapname == self.pivot:
                 pivot_oo = mlg.oo
                 pivot_nmarkers = mlg.nmarkers
@@ -430,12 +440,11 @@ class ScaffoldOO(object):
         for mlg in self.linkage_groups:
             lg = mlg.lg
             mapname = mlg.mapname
-            for s, o in tour:
-                i = scaffolds.index(s)
-                L = [self.get_series(lg, x, xo) for x, xo in tour[:i]]
-                U = [self.get_series(lg, x, xo) for x, xo in tour[i + 1 :]]
-                L, U = list(flatten(L)), list(flatten(U))
-                M = self.get_series(lg, s)
+            series = {s: self.get_position_series(lg, s) for s in scaffolds}
+            oriented = [series[x][::-1] if xo < 0 else series[x] for x, xo in tour]
+            for i, s in enumerate(scaffolds):
+                L, U = list(flatten(oriented[:i])), list(flatten(oriented[i + 1 :]))
+                M = series[s]
                 plus = lms(L + M + U)
                 minus = lms(L + M[::-1] + U)
                 d = plus[0] - minus[0]

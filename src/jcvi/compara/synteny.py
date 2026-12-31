@@ -786,10 +786,9 @@ def layout(args):
     """
     %prog layout query.subject.simple query_seqids subject_seqids
 
-    Order and flip the query seqids to match the subject seqids, based on the
-    blocks in .simple format. Seqids are comma-separated, e.g. chr1,chr2,chr3-,
-    where `-` flips a seqid. The output can be used as the query row in the
-    seqids file for `jcvi.graphics.karyotype`.
+    Order and flip query seqids to minimize ribbon crossings with the subject.
+    Seqids are comma-separated, `-` means flipped, e.g. chr1,chr2,chr3-. Use the
+    output in the seqids file of `jcvi.graphics.karyotype`.
 
     To arrange the subject instead, swap --qbed with --sbed, and the seqids.
     """
@@ -808,20 +807,8 @@ def layout(args):
 
 def arrange_seqids(blocks, qbed, sbed, qseqids, sseqids):
     """
-    Arrange query seqids to reduce ribbon crossings, weighted by block scores.
-    Order by weighted median position on the subject, the median heuristic of
-    Eades and Wormald (1994). Flip a seqid if that lowers its own crossings,
-    i.e. if its weighted Kendall's tau is negative.
-
-    Args:
-        blocks (list): Blocks from SimpleFile
-        qbed (Bed): Query genes
-        sbed (Bed): Subject genes
-        qseqids (str): Comma-separated query seqids
-        sseqids (str): Comma-separated subject seqids
-
-    Returns:
-        List[str]: Query seqids, with `-` appended if flipped
+    Order seqids by weighted median position (Eades & Wormald, 1994), and flip
+    those with fewer ribbon crossings when flipped.
     """
 
     def parse_seqids(seqids, bed):
@@ -839,7 +826,7 @@ def arrange_seqids(blocks, qbed, sbed, qseqids, sseqids):
     offsets = dict(zip(sflipped, np.cumsum([0] + [sizes[x] for x in sflipped])))
     qorder, sorder = qbed.order_in_chr, sbed.order_in_chr
 
-    edges = defaultdict(list)  # both sides of each ribbon
+    edges = defaultdict(list)  # two per block
     for a, b, c, d, score, _, _ in blocks:
         qseqid, sseqid = qorder[a][0], sorder[c][0]
         if qseqid not in qflipped or sseqid not in sflipped:
@@ -855,7 +842,7 @@ def arrange_seqids(blocks, qbed, sbed, qseqids, sseqids):
         x, y, w = np.array(sorted(data, key=lambda e: e[1])).T
         cumsum = np.cumsum(w)
         medians[qseqid] = y[np.searchsorted(cumsum, cumsum[-1] / 2)]
-        # y is sorted, so sign(dx) tells if a pair is parallel or crossed
+        # +1 if parallel, -1 if crossed
         dx = np.sign(x[None, :] - x[:, None]) * (y[None, :] > y[:, None])
         tags[qseqid] = "-" if w @ dx @ w < 0 else ""
 

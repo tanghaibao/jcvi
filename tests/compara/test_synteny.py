@@ -104,7 +104,6 @@ def test_mcscan_self_comparison_keeps_all_blocks(tmp_path):
 
 @pytest.fixture
 def simplefile(tmp_path):
-    """q1 matches s2, q2 matches s1 inverted, q3 matches the end of s1, q4 none"""
     for g, n in (("q", 4), ("s", 2)):
         (tmp_path / f"{g}.bed").write_text(
             "".join(
@@ -138,9 +137,9 @@ def run_layout(simplefile, qseqids, sseqids, q="q", s="s"):
     "qseqids,sseqids,expected",
     [
         ("q1,q2,q3", "s1,s2", "q2-,q3,q1"),
-        ("q1-,q2-, q3,", "s1,s2", "q2-,q3,q1"),  # input order and flips ignored
+        ("q1-,q2-, q3,", "s1,s2", "q2-,q3,q1"),
         ("q1,q2,q3", "s2,s1", "q1,q2-,q3"),
-        ("q1,q2,q3", "s1-,s2-", "q3-,q2,q1-"),  # follows flipped subject
+        ("q1,q2,q3", "s1-,s2-", "q3-,q2,q1-"),
         ("q4,q1,q3", "s1,s2", "q3,q1,q4"),  # no blocks
         ("q1,q2,q3", "s2", "q1,q2,q3"),
     ],

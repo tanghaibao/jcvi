@@ -77,6 +77,71 @@ def test_layout_with_blank_lines():
         os.unlink(tmpfile)
 
 
+TRACKS = "0.5, 0.6, 0, left, center, m\n0.5, 0.4, 0, left, center, k\n"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        TRACKS + "e, 0, 1\n",
+        "\n" + TRACKS + "\n  \t\ne, 0, 1\n\n",  # blank lines
+        "# x, y\n" + TRACKS + "   # edges\ne, 0, 1\n",  # comments
+        TRACKS.replace(", ", ",\t ") + "\te,0 ,\t1\n",  # mixed tabs and spaces
+        TRACKS.replace("m\n", "m, , , \n") + "e, 0, 1, , \n",  # empty fields
+        "e, 0, 1\n" + TRACKS,  # edges before tracks
+        TRACKS.replace("\n", "\r\n") + "e, 0, 1\r\n",
+    ],
+)
+def test_layout_format(tmp_path, text):
+    layoutfile = tmp_path / "blocks.layout"
+    layoutfile.write_bytes(text.encode())
+    layout = Layout(str(layoutfile))
+    assert [(x.x, x.y, x.color, x.ratio) for x in layout] == [
+        (0.5, 0.6, "m", 1),
+        (0.5, 0.4, "k", 1),
+    ]
+    assert [x.label_fontsize for x in layout] == [10, 10]
+    assert layout.edges == [(0, 1, None, None)]
+
+
+def test_layout_label_and_edge_options(tmp_path):
+    layoutfile = tmp_path / "blocks.layout"
+    layoutfile.write_text(
+        "*0.5, 0.6, 0, left, center, , 2, grape Chr1, 8\n"
+        "0.5, 0.4, 0, left, center, k\n"
+        "e, 0, 1, #fc8d62, above\n"
+    )
+    layout = Layout(str(layoutfile))
+    assert (layout[0].hidden, layout[1].hidden) == (True, False)
+    assert (layout[0].ratio, layout[0].label_fontsize) == (2, 8)
+    assert layout[0].label == "grape Chr1"
+    assert layout[0].color
+    assert layout.edges == [(0, 1, "#fc8d62", "above")]
+
+
+@pytest.mark.parametrize(
+    "row,error,match",
+    [
+        ("0.5\t0.2\t0\tleft\tcenter\tg", ValueError, "6 columns separated by `,`"),
+        ("0.5, 0.2, 0, left, center", ValueError, "6 columns"),
+        (", 0.2, 0, left, center, g", ValueError, "could not convert"),
+        ("0.5, 0.2, 0, left, middle, g", ValidationError, "VerticalAlignment"),
+        ("e, 0", ValueError, "3 columns"),
+        ("e\t0\t1", ValueError, "3 columns separated by `,`"),
+        ("edge, 0, 1", ValueError, "3 columns"),
+        ("e, 0, x", ValueError, "invalid literal"),
+        ("e, 0, 2", ValueError, "0-1"),
+        ("e, -1, 0", ValueError, "0-1"),
+    ],
+)
+def test_layout_invalid_line(tmp_path, row, error, match):
+    layoutfile = tmp_path / "blocks.layout"
+    layoutfile.write_text("# comment\n\n" + TRACKS + row + "\n")
+    with pytest.raises(error, match=match) as e:
+        Layout(str(layoutfile))
+    assert f"line 5 of `{layoutfile}`" in str(e.value)
+
+
 @pytest.mark.parametrize("rotation", [0, 180])
 def test_main_genelabels(copy_data, rotation):
     from jcvi.graphics.base import plt

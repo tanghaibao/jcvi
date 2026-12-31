@@ -29,7 +29,7 @@ from ..compara.synteny import BlockFile
 from ..formats.base import DictFile
 from ..formats.bed import Bed
 from ..utils.cbook import human_size
-from ..utils.validator import validate_in_choices, validate_in_range
+from ..utils.validator import ValidationError, validate_in_choices, validate_in_range
 from .base import (
     AbstractLayout,
     PathPatch,
@@ -64,6 +64,11 @@ class LayoutLine(object):
             row = row[1:]
         args = row.rstrip().split(delimiter)
         args = [x.strip() for x in args]
+        if len(args) < 6:
+            raise ValueError(
+                f"Track needs at least 6 columns separated by `{delimiter}`: "
+                "x, y, rotation, ha, va, color"
+            )
         self.x = float(args[0])
         validate_in_range(self.x, 0, 1, "XPosition(x) column")
         self.y = float(args[1])
@@ -77,13 +82,13 @@ class LayoutLine(object):
         validate_in_choices(self.va, VerticalAlignments, "VerticalAlignment(va) column")
         self.color = args[5]
         self.ratio = 1
-        if len(args) > 6:
+        if len(args) > 6 and args[6]:
             self.ratio = float(args[6])
         if len(args) > 7:
             self.label = args[7].strip()
         else:
             self.label = None
-        if len(args) > 8:
+        if len(args) > 8 and args[8]:
             self.label_fontsize = float(args[8])
         else:
             self.label_fontsize = 10
@@ -96,33 +101,46 @@ class Layout(AbstractLayout):
 
     def __init__(self, filename, delimiter=",", seed: Optional[int] = None):
         super().__init__(filename)
-        fp = open(filename, encoding="utf-8")
         self.edges = []
-        for row in fp:
-            row = row.strip()
-            if not row:
-                continue
-            if row[0] == "#":
-                continue
-            if row[0] == "e":
-                args = row.rstrip().split(delimiter)
-                args = [x.strip() for x in args]
-                a, b = args[1:3]
-                if len(args) >= 4 and args[3]:
-                    blockcolor = args[3]
-                else:
-                    blockcolor = None
-                if len(args) >= 5 and args[4]:
-                    samearc = args[4]
-                else:
-                    samearc = None
-                a, b = int(a), int(b)
-                assert args[0] == "e"
-                self.edges.append((a, b, blockcolor, samearc))
-            else:
-                self.append(LayoutLine(row, delimiter=delimiter))
+        edge_rows = []
+        with open(filename, encoding="utf-8") as fp:
+            for lineno, row in enumerate(fp, start=1):
+                row = row.strip()
+                if not row or row[0] == "#":
+                    continue
+                where = f"line {lineno} of `{filename}`: `{row}`"
+                try:
+                    if row[0] == "e":
+                        self.edges.append(self.parse_edge(row, delimiter))
+                        edge_rows.append(where)
+                    else:
+                        self.append(LayoutLine(row, delimiter=delimiter))
+                except (ValueError, ValidationError) as e:
+                    raise type(e)(f"{e} ({where})") from None
+
+        # Edges may precede tracks
+        for (a, b, _, _), where in zip(self.edges, edge_rows):
+            if not (0 <= a < len(self) and 0 <= b < len(self)):
+                raise ValueError(
+                    "Edge refers to a track that is not defined, valid (0-based) "
+                    f"indices are 0-{len(self) - 1} ({where})"
+                )
 
         self.assign_colors(seed=seed)
+
+    @staticmethod
+    def parse_edge(row, delimiter=","):
+        """
+        Parse `e, i, j[, color[, samearc]]`.
+        """
+        args = [x.strip() for x in row.split(delimiter)]
+        if args[0] != "e" or len(args) < 3:
+            raise ValueError(
+                f"Edge needs at least 3 columns separated by `{delimiter}`: e, i, j"
+            )
+        blockcolor = args[3] if len(args) >= 4 and args[3] else None
+        samearc = args[4] if len(args) >= 5 and args[4] else None
+        return int(args[1]), int(args[2]), blockcolor, samearc
 
 
 class Shade(object):

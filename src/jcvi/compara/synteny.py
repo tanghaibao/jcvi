@@ -4,7 +4,7 @@
 """Syntenty inference in comparative genomics"""
 
 from array import array
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterable
 import os.path as op
 import sys
@@ -12,7 +12,6 @@ from typing import Dict, Set, Tuple
 
 import numpy as np
 
-from ..algorithms.lis import heaviest_increasing_subsequence as his
 from ..apps.base import ActionDispatcher, OptionParser, cleanup, logger
 from ..formats.base import BaseFile, SetFile, must_open, read_block
 from ..formats.bed import Bed, BedLine
@@ -541,7 +540,7 @@ def main():
         ("matrix", "make oxford grid based on anchors file"),
         ("coge", "convert CoGe file to anchors file"),
         ("spa", "convert chr ordering from SPA to simple lists"),
-        ("layout", "compute layout based on .simple file"),
+        ("layout", "order and flip seqids based on .simple file"),
         ("rebuild", "rebuild anchors file from prebuilt blocks file"),
         # Formatting
         ("fromaligns", "convert aligns file to anchors file"),
@@ -783,60 +782,88 @@ def assemble(args):
     cleanup(workdir)
 
 
-def colinear_evaluate_weights(tour, data):
-    tour = dict((s, i) for i, s in enumerate(tour))
-    data = [(tour[x], score) for x, score in data if x in tour]
-    return (his(data)[-1],)
-
-
 def layout(args):
     """
-    %prog layout query.subject.simple query.seqids subject.seqids
+    %prog layout query.subject.simple query_seqids subject_seqids
 
-    Compute optimal seqids order in a second genome, based on seqids on one
-    genome, given the pairwise blocks in .simple format.
+    Order and flip the query seqids to match the subject seqids, based on the
+    blocks in .simple format. Seqids are comma-separated, e.g. chr1,chr2,chr3-,
+    where `-` flips a seqid. The output can be used as the query row in the
+    seqids file for `jcvi.graphics.karyotype`.
+
+    To arrange the subject instead, swap --qbed with --sbed, and the seqids.
     """
-    from jcvi.algorithms.ec import GA_run, GA_setup
-
     p = OptionParser(layout.__doc__)
     p.set_beds()
-    p.set_cpus(cpus=32)
     opts, args = p.parse_args(args)
 
     if len(args) != 3:
         sys.exit(not p.print_help())
 
     simplefile, qseqids, sseqids = args
-    qbed, sbed, qorder, sorder, is_self = check_beds(simplefile, p, opts)
+    qbed, sbed, qorder, _, _ = check_beds(simplefile, p, opts)
+    blocks = SimpleFile(simplefile, order=qorder).blocks
+    print(",".join(arrange_seqids(blocks, qbed, sbed, qseqids, sseqids)))
 
-    qseqids = qseqids.strip().split(",")
-    sseqids = sseqids.strip().split(",")
-    qseqids_ii = dict((s, i) for i, s in enumerate(qseqids))
-    sseqids_ii = dict((s, i) for i, s in enumerate(sseqids))
 
-    blocks = SimpleFile(simplefile).blocks
-    scores = defaultdict(int)
-    for a, b, c, d, score, orientation, hl in blocks:
-        qi, q = qorder[a]
-        si, s = sorder[c]
-        qseqid, sseqid = q.seqid, s.seqid
-        if sseqid not in sseqids:
+def arrange_seqids(blocks, qbed, sbed, qseqids, sseqids):
+    """
+    Arrange query seqids to reduce ribbon crossings, weighted by block scores.
+    Order by weighted median position on the subject, the median heuristic of
+    Eades and Wormald (1994). Flip a seqid if that lowers its own crossings,
+    i.e. if its weighted Kendall's tau is negative.
+
+    Args:
+        blocks (list): Blocks from SimpleFile
+        qbed (Bed): Query genes
+        sbed (Bed): Subject genes
+        qseqids (str): Comma-separated query seqids
+        sseqids (str): Comma-separated subject seqids
+
+    Returns:
+        List[str]: Query seqids, with `-` appended if flipped
+    """
+
+    def parse_seqids(seqids, bed):
+        seqids = [x.strip() for x in seqids.split(",") if x.strip()]
+        flipped = [x.endswith("-") for x in seqids]
+        seqids = [x[:-1] if f else x for x, f in zip(seqids, flipped)]
+        sizes = Counter(x.seqid for x in bed)
+        missing = [x for x in seqids if x not in sizes]
+        if missing:
+            raise ValueError(f"Seqids not in `{bed.filename}`: {','.join(missing)}")
+        return dict(zip(seqids, flipped)), sizes
+
+    qflipped, _ = parse_seqids(qseqids, qbed)
+    sflipped, sizes = parse_seqids(sseqids, sbed)
+    offsets = dict(zip(sflipped, np.cumsum([0] + [sizes[x] for x in sflipped])))
+    qorder, sorder = qbed.order_in_chr, sbed.order_in_chr
+
+    edges = defaultdict(list)  # both sides of each ribbon
+    for a, b, c, d, score, _, _ in blocks:
+        qseqid, sseqid = qorder[a][0], sorder[c][0]
+        if qseqid not in qflipped or sseqid not in sflipped:
             continue
-        scores[sseqids_ii[sseqid], qseqid] += score
+        for q, s in ((a, c), (b, d)):
+            x, y = qorder[q][1], sorder[s][1]
+            if sflipped[sseqid]:
+                y = sizes[sseqid] - 1 - y
+            edges[qseqid].append((x, offsets[sseqid] + y, score))
 
-    data = []
-    for (a, b), score in sorted(scores.items()):
-        if b not in qseqids_ii:
-            continue
-        data.append((qseqids_ii[b], score))
+    medians, tags = {}, {}
+    for qseqid, data in edges.items():
+        x, y, w = np.array(sorted(data, key=lambda e: e[1])).T
+        cumsum = np.cumsum(w)
+        medians[qseqid] = y[np.searchsorted(cumsum, cumsum[-1] / 2)]
+        # y is sorted, so sign(dx) tells if a pair is parallel or crossed
+        dx = np.sign(x[None, :] - x[:, None]) * (y[None, :] > y[:, None])
+        tags[qseqid] = "-" if w @ dx @ w < 0 else ""
 
-    tour = range(len(qseqids))
-    toolbox = GA_setup(tour)
-    toolbox.register("evaluate", colinear_evaluate_weights, data=data)
-    tour, fitness = GA_run(toolbox, ngen=100, npop=100, cpus=opts.cpus)
-    tour = [qseqids[x] for x in tour]
+    unmatched = [x for x in qflipped if x not in edges]
+    if unmatched:
+        logger.warning("No blocks found, placed last: %s", ",".join(unmatched))
 
-    print(",".join(tour))
+    return [x + tags[x] for x in sorted(medians, key=medians.get)] + unmatched
 
 
 def fromaligns(args):

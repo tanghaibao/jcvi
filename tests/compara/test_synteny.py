@@ -100,3 +100,61 @@ def test_mcscan_self_comparison_keeps_all_blocks(tmp_path):
 
     tracks = (tmp_path / "a.blocks.tracks").read_text().splitlines()
     assert {x for row in tracks for x in row.split(",")} == {"0", "1", "2"}
+
+
+@pytest.fixture
+def simplefile(tmp_path):
+    """q1 matches s2, q2 matches s1 inverted, q3 matches the end of s1, q4 none"""
+    for g, n in (("q", 4), ("s", 2)):
+        (tmp_path / f"{g}.bed").write_text(
+            "".join(
+                f"{g}{c}\t{i * 100}\t{i * 100 + 50}\t{g}{c}g{i}\n"
+                for c in range(1, n + 1)
+                for i in range(10)
+            )
+        )
+    simple = tmp_path / "q.s.anchors.simple"
+    simple.write_text(
+        "q1g0\tq1g8\ts2g0\ts2g8\t90\t+\n"
+        "q2g0\tq2g5\ts1g0\ts1g5\t60\t-\n"
+        "q2g6\tq2g8\ts2g6\ts2g8\t10\t+\n"  # minor match
+        "q3g0\tq3g3\ts1g6\ts1g9\t40\t+\n"
+        "red*q3g4\tq3g5\ts1g4\ts1g5\t5\t-\n"
+    )
+    return simple
+
+
+def run_layout(simplefile, qseqids, sseqids, q="q", s="s"):
+    from jcvi.compara.synteny import layout
+
+    beds = [
+        f"--qbed={simplefile.parent / q}.bed",
+        f"--sbed={simplefile.parent / s}.bed",
+    ]
+    layout([str(simplefile), qseqids, sseqids] + beds)
+
+
+@pytest.mark.parametrize(
+    "qseqids,sseqids,expected",
+    [
+        ("q1,q2,q3", "s1,s2", "q2-,q3,q1"),
+        ("q1-,q2-, q3,", "s1,s2", "q2-,q3,q1"),  # input order and flips ignored
+        ("q1,q2,q3", "s2,s1", "q1,q2-,q3"),
+        ("q1,q2,q3", "s1-,s2-", "q3-,q2,q1-"),  # follows flipped subject
+        ("q4,q1,q3", "s1,s2", "q3,q1,q4"),  # no blocks
+        ("q1,q2,q3", "s2", "q1,q2,q3"),
+    ],
+)
+def test_layout(simplefile, capsys, qseqids, sseqids, expected):
+    run_layout(simplefile, qseqids, sseqids)
+    assert capsys.readouterr().out.strip() == expected
+
+
+def test_layout_subject(simplefile, capsys):
+    run_layout(simplefile, "s1,s2", "q1,q2-,q3", q="s", s="q")
+    assert capsys.readouterr().out.strip() == "s2,s1"
+
+
+def test_layout_unknown_seqid(simplefile):
+    with pytest.raises(ValueError, match="q9"):
+        run_layout(simplefile, "q1,q9", "s1")

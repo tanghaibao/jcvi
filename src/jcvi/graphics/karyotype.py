@@ -124,8 +124,10 @@ MaxSeqids = 16  # above which no labels are written
 def make_circle_name(sid, rev):
     """Extract a succinct label based on sid.
 
-    If there are numbers to be extracted, returns the first group of number.
-    Otherwise, the first letter is returned.
+    If there are numbers to be extracted, returns the first group of number,
+    along with a single letter right after it, e.g. 10A for Chr10A, so that
+    subgenomes, haplotypes and arms can be told apart. Otherwise, the first
+    letter is returned.
 
     If sid is in rev, then '-' gets appended to the label.
 
@@ -134,16 +136,16 @@ def make_circle_name(sid, rev):
         rev (set[str]): Set of seqids that are reversed
 
     Returns:
-        str: Single letter label for the sid
+        str: Short label for the sid
     """
     import re
 
     in_reverse = sid in rev
     sid = sid.rsplit("_", 1)[-1]
     sid = sid.replace("chr", "").replace("Chr", "")
-    si = re.findall(r"\d+", sid)
-    if si:
-        si = str(int(si[0]))
+    m = re.search(r"(\d+)([A-Za-z](?![A-Za-z0-9]))?", sid)
+    if m:
+        si = str(int(m[1])) + (m[2] or "")
     else:
         si = sid[0].upper()
     if in_reverse:

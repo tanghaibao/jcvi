@@ -19,6 +19,14 @@ from jcvi.graphics.karyotype import main as karyotype_main, make_circle_name
         ("pseudochromosome_1", {}, "1"),
         ("chrZ", {}, "Z"),
         ("ChrX", {"ChrX"}, "X-"),
+        # https://github.com/tanghaibao/jcvi/issues/766
+        ("Chr10A", {}, "10A"),
+        ("Chr10B", {"Chr10B"}, "10B-"),
+        ("ROC-Rec-Chr01A", {}, "1A"),
+        ("chr2L", {}, "2L"),
+        ("Chr1A.1", {}, "1A"),
+        ("Chr1v2", {}, "1"),
+        ("NC_003070.9", {}, "3070"),
     ],
 )
 def test_make_circle_name(sid, rev, expected):

@@ -119,6 +119,12 @@ class PslLine(object):
 
         self.qStarts, self.tStarts = self.tStarts, self.qStarts
 
+        self.qNumInsert, self.tNumInsert = self.tNumInsert, self.qNumInsert
+        self.qBaseInsert, self.tBaseInsert = self.tBaseInsert, self.qBaseInsert
+        # A translated strand pair such as "+-" becomes "-+"
+        if self.qstrand:
+            self.qstrand, self.strand = self.strand, self.qstrand
+
     @property
     def _sizeMult(self):
         """

@@ -114,8 +114,8 @@ def test_layout_label_and_edge_options(tmp_path):
     layout = Layout(str(layoutfile))
     assert (layout[0].hidden, layout[1].hidden) == (True, False)
     assert (layout[0].ratio, layout[0].label_fontsize) == (2, 8)
-    assert layout[0].label == "grape Chr1"  # spaces within a field are kept
-    assert layout[0].color  # assigned when empty
+    assert layout[0].label == "grape Chr1"
+    assert layout[0].color
     assert layout.edges == [(0, 1, "#fc8d62", "above")]
 
 
@@ -139,7 +139,6 @@ def test_layout_invalid_line(tmp_path, row, error, match):
     layoutfile.write_text("# comment\n\n" + TRACKS + row + "\n")
     with pytest.raises(error, match=match) as e:
         Layout(str(layoutfile))
-    # The offending line is always named
     assert f"line 5 of `{layoutfile}`" in str(e.value)
 
 

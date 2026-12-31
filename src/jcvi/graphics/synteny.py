@@ -118,7 +118,7 @@ class Layout(AbstractLayout):
                 except (ValueError, ValidationError) as e:
                     raise type(e)(f"{e} ({where})") from None
 
-        # Edges may come before the tracks, so check them at the end
+        # Edges may precede tracks
         for (a, b, _, _), where in zip(self.edges, edge_rows):
             if not (0 <= a < len(self) and 0 <= b < len(self)):
                 raise ValueError(
@@ -131,7 +131,7 @@ class Layout(AbstractLayout):
     @staticmethod
     def parse_edge(row, delimiter=","):
         """
-        Parse an edge between two tracks, `e, i, j[, color[, samearc]]`.
+        Parse `e, i, j[, color[, samearc]]`.
         """
         args = [x.strip() for x in row.split(delimiter)]
         if args[0] != "e" or len(args) < 3:

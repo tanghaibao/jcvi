@@ -31,14 +31,10 @@ def test_liftover():
 
 
 def test_path_single_position(tmp_path, monkeypatch):
-    """
-    Markers that share one physical position do not orient a scaffold, even if
-    their genetic positions differ.
-    https://github.com/tanghaibao/jcvi/issues/105
-    """
+    # https://github.com/tanghaibao/jcvi/issues/105
     from jcvi.formats.agp import AGP
 
-    # Map "a" has 3 scaffolds with 4 markers, and 2 markers at one site in s4
+    # s4 has two markers at one position
     markers = [
         (s, 1000 * (i + 1), 10 * k + (3 - i if s == "s2" else i))
         for k, s in enumerate(("s1", "s2", "s3"))

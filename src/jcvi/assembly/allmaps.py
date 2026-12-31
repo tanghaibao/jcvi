@@ -255,9 +255,7 @@ class ScaffoldOO(object):
 
     def get_position_series(self, lg, scaffold):
         """
-        Same as get_series(), but with one value per physical position. Markers
-        at the same position have no order along the scaffold, so they should
-        not count as evidence for its orientation.
+        One value per physical position, as tied markers give no orientation.
         """
         series = []
         for _, markers in groupby(self.get_markers(lg, scaffold), lambda x: x.pos):

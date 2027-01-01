@@ -102,7 +102,33 @@ class PslLine(object):
             / self.qSize
         )
 
+    @property
+    def strands(self):
+        """
+        (query strand, target strand); a single PSL strand is the query's
+        """
+        if self.qstrand:
+            return self.qstrand, self.strand
+        return self.strand, "+"
+
     def swap(self):
+        if not self.qstrand and self.strand == "-":
+            # Reverse-complement the blocks so the new query keeps the "-"
+            # and the new target reads forward (kent's swapRCBlocks)
+            self.blockSizes = self.blockSizes[::-1]
+            self.qStarts, self.tStarts = (
+                [
+                    self.tSize - t - b
+                    for t, b in zip(self.tStarts[::-1], self.blockSizes)
+                ],
+                [
+                    self.qSize - q - b
+                    for q, b in zip(self.qStarts[::-1], self.blockSizes)
+                ],
+            )
+        else:
+            self.qStarts, self.tStarts = self.tStarts, self.qStarts
+
         self.qName, self.qSize, self.tName, self.tSize = (
             self.tName,
             self.tSize,
@@ -117,7 +143,11 @@ class PslLine(object):
             self.qEnd,
         )
 
-        self.qStarts, self.tStarts = self.tStarts, self.qStarts
+        self.qNumInsert, self.tNumInsert = self.tNumInsert, self.qNumInsert
+        self.qBaseInsert, self.tBaseInsert = self.tBaseInsert, self.qBaseInsert
+        # A translated strand pair such as "+-" becomes "-+"
+        if self.qstrand:
+            self.qstrand, self.strand = self.strand, self.qstrand
 
     @property
     def _sizeMult(self):
@@ -198,6 +228,8 @@ class PslLine(object):
     ):
 
         score = "." if type == "match_part" else "{0:.2f}".format(self.score)
+        qstrand, tstrand = self.strands
+        strand = "-" if qstrand != tstrand else "+"
 
         target = " ".join(str(x) for x in [self.qName, self.qStart, self.qEnd])
 
@@ -223,7 +255,7 @@ class PslLine(object):
                 self.tStart,
                 self.tEnd,
                 score,
-                self.strand,
+                strand,
                 ".",
                 attrs,
             ]
@@ -367,7 +399,9 @@ def gff(args):
         # create an empty PslLine() object and load only
         # the targetName, queryName and strand info
         part = PslLine("\t".join(str(x) for x in [0] * p.nargs))
-        part.tName, part.qName, part.strand = p.tName, p.qName, p.strand
+        part.tName, part.qName = p.tName, p.qName
+        part.qstrand, part.strand = p.qstrand, p.strand
+        qstrand, tstrand = p.strands
 
         nparts = len(p.qStarts)
         for n in range(nparts):
@@ -379,9 +413,13 @@ def gff(args):
             part.qEnd = part.qStart + aLen - 1
             part.tEnd = part.tStart + aLen - 1
 
-            if part.strand == "-":
+            # Each side's starts are on that side's own strand
+            if qstrand == "-":
                 part.qStart = p.qSize - (p.qStarts[n] + p.blockSizes[n]) + 1
                 part.qEnd = p.qSize - p.qStarts[n]
+            if tstrand == "-":
+                part.tStart = p.tSize - (p.tStarts[n] + p.blockSizes[n]) + 1
+                part.tEnd = p.tSize - p.tStarts[n]
 
             print(
                 part.gffline(

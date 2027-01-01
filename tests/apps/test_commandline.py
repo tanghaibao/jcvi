@@ -5,6 +5,8 @@ Expected strings were produced by the equivalent Biopython 1.85 wrappers
 (Bio.Emboss/Phylo/Align.Applications) before Biopython removed them.
 """
 
+from subprocess import CalledProcessError
+
 import pytest
 
 from jcvi.apps.commandline import (
@@ -159,3 +161,32 @@ def test_call_returns_output():
     stdout, stderr = PhymlCommandline(cmd="echo", input="hello")()
     assert stdout.strip() == "-i hello"
     assert stderr == ""
+
+
+def test_call_raises_on_failure():
+    with pytest.raises(CalledProcessError):
+        PhymlCommandline(cmd="false", input="x")()
+
+
+def test_import_phylo():
+    import jcvi.apps.phylo  # noqa: F401
+
+
+def test_failed_phyml_does_not_reuse_previous_tree(tmp_path, monkeypatch):
+    from Bio.Align import MultipleSeqAlignment
+    from Bio.Seq import Seq
+    from Bio.SeqRecord import SeqRecord
+
+    from jcvi.apps import phylo
+
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / "aln.phy_phyml_tree.txt").write_text("(old1,old2);")
+    monkeypatch.setattr(phylo, "PHYML_BIN", lambda cmd: "false")
+    alignment = MultipleSeqAlignment(
+        [SeqRecord(Seq("ACGT"), id="a"), SeqRecord(Seq("ACGA"), id="b")]
+    )
+    outfile = tmp_path / "out.dnd"
+    with pytest.raises(CalledProcessError):
+        phylo.build_ml_phyml(alignment, str(outfile), work_dir=str(tmp_path))
+    assert not outfile.exists()

@@ -88,17 +88,16 @@ class Commandline:
         Run the command.
 
         Returns:
-            Tuple of (stdout, stderr). A non-zero exit status is logged as a
-            warning rather than raised, so callers can check their outputs.
+            Tuple of (stdout, stderr).
+
+        Raises:
+            CalledProcessError: on a non-zero exit, as Biopython did. Callers
+                reuse output paths, so a stale file could pass for a result.
         """
         proc = subprocess.run(str(self), shell=True, capture_output=True, text=True)
         if proc.returncode:
-            logger.warning(
-                "`%s` exited with status %d: %s",
-                self,
-                proc.returncode,
-                proc.stderr.strip()[-500:],
-            )
+            logger.error("`%s` failed: %s", self, proc.stderr.strip()[-500:])
+            proc.check_returncode()
         return proc.stdout, proc.stderr
 
 

@@ -87,3 +87,12 @@ def test_orientation(module, coords, expected, orientation):
     assert b.swapped.orientation == orientation
     assert str(b.swapped.swapped).split("\t")[6:10] == expected.split()
     assert b.bedline.split("\t")[-1] == orientation
+
+
+@pytest.mark.parametrize("module", ["cblast", "pyblast"])
+@pytest.mark.parametrize("score", [0.04, 9.87, 54.0, 1234.5, 1234567.0])
+def test_bedline_keeps_score(module, score):
+    BlastLine = import_module(f"jcvi.formats.{module}").BlastLine
+
+    b = BlastLine(f"q\ts\t92.31\t39\t3\t0\t2273\t2311\t3237\t3199\t0.001\t{score}")
+    assert float(b.bedline.split("\t")[4]) == pytest.approx(score)

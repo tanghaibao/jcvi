@@ -1,11 +1,11 @@
 import pytest
 
-from jcvi.formats.psl import PslLine
+from jcvi.formats.psl import PslLine, gff
 
 PSL_ROWS = [
     "59\t9\t0\t0\t1\t823\t1\t96\t+-\tFS_CONTIG_48080_1\t1955\t171\t1062\t"
     "Chr06\t59942485\t47162263\t47163036\t2\t44,24,\t171,1038,\t"
-    "59942422,59942427,",
+    "12779449,12780198,",
     "120\t0\t0\t0\t0\t0\t0\t0\t-\tq1\t200\t10\t130\tt1\t5000\t300\t420\t"
     "2\t60,60,\t70,130,\t300,360,",
 ]
@@ -27,13 +27,26 @@ def test_psl_line_swap():
     swapped = (
         "59\t9\t0\t0\t1\t96\t1\t823\t-+\tChr06\t59942485\t47162263\t"
         "47163036\tFS_CONTIG_48080_1\t1955\t171\t1062\t2\t44,24,\t"
-        "59942422,59942427,\t171,1038,"
+        "12779449,12780198,\t171,1038,"
     )
     p = PslLine(PSL_ROWS[0])
     p.swap()
     assert str(p) == swapped
     p.swap()
     assert str(p) == PSL_ROWS[0]
+
+
+def test_psl_line_swap_single_minus():
+    # kent pslSwap reverse-complements the blocks of a single "-" row
+    swapped = (
+        "120\t0\t0\t0\t0\t0\t0\t0\t-\tt1\t5000\t300\t420\tq1\t200\t10\t130\t"
+        "2\t60,60,\t4580,4640,\t10,70,"
+    )
+    p = PslLine(PSL_ROWS[1])
+    p.swap()
+    assert str(p) == swapped
+    p.swap()
+    assert str(p) == PSL_ROWS[1]
 
 
 def test_psl_line_swap_pct_id():
@@ -45,3 +58,51 @@ def test_psl_line_swap_pct_id():
     p.swap()
     # pct_id counts query gaps only: 1000 * (2 + round(3 * log(1 + 50))) / 100
     assert p.pct_id() == pytest.approx(86.0)
+
+
+def _gff_match_parts(tmp_path, row, *args):
+    pslfile, gfffile = tmp_path / "in.psl", tmp_path / "out.gff"
+    pslfile.write_text(row + "\n")
+    gff([str(pslfile), "--outfile", str(gfffile), *args])
+    rows = [x.split("\t") for x in gfffile.read_text().splitlines()[1:]]
+    return [
+        (r[0], int(r[3]), int(r[4]), r[6], r[8].split("Target=")[1])
+        for r in rows
+        if r[2] == "match_part"
+    ]
+
+
+@pytest.mark.parametrize(
+    "row, expected",
+    [
+        (
+            PSL_ROWS[0],
+            [
+                ("FS_CONTIG_48080_1", 172, 215, "-", "Chr06 47162993 47163036"),
+                ("FS_CONTIG_48080_1", 1039, 1062, "-", "Chr06 47162264 47162287"),
+            ],
+        ),
+        (
+            PSL_ROWS[1],
+            [
+                ("q1", 11, 70, "-", "t1 361 420"),
+                ("q1", 71, 130, "-", "t1 301 360"),
+            ],
+        ),
+    ],
+    ids=["translated", "single_strand"],
+)
+def test_psl_gff_swap(tmp_path, row, expected):
+    assert _gff_match_parts(tmp_path, row, "--swap") == expected
+    # Without --swap, the same blocks come out with the two sides exchanged
+    unswapped = _gff_match_parts(tmp_path, row)
+    assert sorted(unswapped) == sorted(
+        (
+            t.split()[0],
+            int(t.split()[1]),
+            int(t.split()[2]),
+            strand,
+            f"{name} {start} {end}",
+        )
+        for name, start, end, strand, t in expected
+    )

@@ -115,7 +115,7 @@ def spearmanr(x, y):
     if len(set(x)) < 2 or len(set(y)) < 2:
         return 0
     corr, pvalue = stats.spearmanr(x, y)
-    return corr
+    return float(corr)
 
 
 def reject_outliers(a, threshold=3.5):
@@ -127,7 +127,7 @@ def reject_outliers(a, threshold=3.5):
     <http://contchart.com/outliers.aspx>
 
     >>> a = [0, 1, 2, 4, 12, 58, 188, 189]
-    >>> list(reject_outliers(a))
+    >>> reject_outliers(a).tolist()
     [False, False, False, False, False, True, True, True]
     """
     if len(a) < 3:

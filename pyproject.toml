@@ -125,6 +125,8 @@ addopts = "-v --cov=jcvi --cov-branch --cov-report=xml --cov-report=term"
 testpaths = ["tests"]
 python_files = ["test_*.py"]
 filterwarnings = [
+    # SWIG bindings in ortools
+    "ignore:builtin type .* has no __module__ attribute:DeprecationWarning",
 ]
 
 [tool.isort]

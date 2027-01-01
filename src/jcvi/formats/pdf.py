@@ -10,7 +10,7 @@ import sys
 
 from natsort import natsorted
 from pypdf import PdfWriter
-from pypdf.pagerange import PageRange, parse_filename_page_ranges  # stable home
+from pypdf.pagerange import PageRange
 
 from ..apps.base import ActionDispatcher, OptionParser, cleanup, logger
 from .base import must_open
@@ -23,6 +23,24 @@ def main():
     actions = (("cat", "concatenate pages from pdf files into a single pdf file"),)
     p = ActionDispatcher(actions)
     p.dispatch(globals())
+
+
+def pair_page_ranges(args):
+    """
+    Pair each file with the page ranges that follow it, or with all pages.
+    """
+    pairs = []
+    filename = None
+    for arg, following in zip(args, args[1:] + [None]):
+        if PageRange.valid(arg):
+            if filename is None:
+                raise ValueError("The first argument must be a filename")
+            pairs.append((filename, PageRange(arg)))
+        else:
+            filename = arg
+            if not PageRange.valid(following):
+                pairs.append((filename, PageRange(":")))
+    return pairs
 
 
 def cat(args):
@@ -75,7 +93,7 @@ def cat(args):
     if should_sort:
         args = natsorted(args)
 
-    filename_page_ranges = parse_filename_page_ranges(args)
+    filename_page_ranges = pair_page_ranges(args)
     nfiles = len(filename_page_ranges)
 
     # Fast-path: if exactly one input and range == ":" (all), do a simple copy

@@ -73,7 +73,7 @@ class GblocksCommandline(AbstractCommandline):
     """
 
     def __init__(self, aln_file, aln_type="c", command=None, **kwargs):
-        # Resolve binaries lazily so importing this module never prompts.
+        # Lazy, so that importing never prompts for a path
         if command is None:
             command = GBLOCKS_BIN("Gblocks")
         self.aln_file = aln_file

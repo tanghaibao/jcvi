@@ -1,8 +1,5 @@
 """
-Command lines built by jcvi.apps.commandline.
-
-Expected strings were produced by the equivalent Biopython 1.85 wrappers
-(Bio.Emboss/Phylo/Align.Applications) before Biopython removed them.
+Expected command strings come from the Biopython 1.85 wrappers.
 """
 
 from subprocess import CalledProcessError

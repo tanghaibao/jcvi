@@ -2,13 +2,7 @@
 # -*- coding: UTF-8 -*-
 
 """
-Command-line builders for external tools formerly wrapped by Biopython.
-
-Recent Biopython releases no longer ship `Bio.Application` or the
-`Bio.Emboss.Applications`, `Bio.Phylo.Applications` and
-`Bio.Align.Applications` modules. The classes here are drop-in replacements
-for the wrappers jcvi used: they accept the same keyword arguments, expose
-parameters as attributes, and build the same command lines.
+Drop-in replacements for the `Bio.*.Applications` wrappers that Biopython removed.
 """
 
 import shlex
@@ -17,8 +11,7 @@ from typing import Dict, List, Optional, Tuple
 
 from .base import logger
 
-# (flag, keyword aliases, is_switch, equate). `equate` joins flag and value
-# with "=" (EMBOSS, ClustalW style) instead of a space.
+# (flag, aliases, is_switch, equate); `equate` gives "-flag=value"
 Param = Tuple[str, Tuple[str, ...], bool, bool]
 
 
@@ -31,13 +24,7 @@ def _switch(flag: str, *aliases: str) -> Param:
 
 
 class Commandline:
-    """
-    Build and run a command line from keyword arguments.
-
-    Subclasses set `program` (the default executable) and `params` (the
-    ordered parameter table). Options with a value of None and switches that
-    are falsy are omitted from the command line.
-    """
+    """Command line built from keyword arguments, in `params` order."""
 
     program = ""
     params: List[Param] = []
@@ -84,24 +71,16 @@ class Commandline:
         return f"{type(self).__name__}({str(self)!r})"
 
     def __call__(self) -> Tuple[str, str]:
-        """
-        Run the command.
-
-        Returns:
-            Tuple of (stdout, stderr).
-
-        Raises:
-            CalledProcessError: on a non-zero exit, as Biopython did. Callers
-                reuse output paths, so a stale file could pass for a result.
-        """
+        """Run the command and return (stdout, stderr)."""
         proc = subprocess.run(str(self), shell=True, capture_output=True, text=True)
         if proc.returncode:
             logger.error("`%s` failed: %s", self, proc.stderr.strip()[-500:])
+            # Callers reuse output paths, so a stale file could pass for a result
             proc.check_returncode()
         return proc.stdout, proc.stderr
 
 
-# EMBOSS -------------------------------------------------------------------
+# EMBOSS
 
 _EMBOSS_COMMON = [
     _switch(f"-{s}")
@@ -216,7 +195,7 @@ class NeedleCommandline(Commandline):
     )
 
 
-# Phylogenetics ------------------------------------------------------------
+# Phylogenetics
 
 
 class PhymlCommandline(Commandline):
@@ -293,7 +272,7 @@ class RaxmlCommandline(Commandline):
             self.parsimony_seed = 10000
 
 
-# Multiple sequence alignment ----------------------------------------------
+# Multiple sequence alignment
 
 _CLUSTALW_PARAMS = """
 infile profile1 profile2 options help check fullhelp align tree pim

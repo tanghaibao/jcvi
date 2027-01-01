@@ -106,10 +106,13 @@ def spearmanr(x, y):
     0.4
     >>> round(spearmanr(x, z), 4)
     -0.6325
+    >>> spearmanr(x, [1, 1, 1, 1])
+    0
     """
     from scipy import stats
 
-    if not x or not y:
+    # Undefined when either side is constant
+    if len(set(x)) < 2 or len(set(y)) < 2:
         return 0
     corr, pvalue = stats.spearmanr(x, y)
     return corr

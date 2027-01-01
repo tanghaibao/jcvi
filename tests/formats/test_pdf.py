@@ -59,6 +59,23 @@ def test_cat_page_ranges(tmp_path: Path):
     assert _page_sizes(out) == sizes[1:4]
 
 
+def test_cat_multiple_ranges_then_whole_file(tmp_path: Path):
+    a = tmp_path / "a.pdf"
+    b = tmp_path / "b.pdf"
+    out = tmp_path / "out.pdf"
+    sizes = [(200, 200), (210, 210), (220, 220)]
+    _make_pdf(a, sizes)
+    _make_pdf(b, [(300, 300), (310, 310)])
+
+    pdf_cat(["-o", str(out), str(a), "-1", ":1", str(b)])
+    assert _page_sizes(out) == [sizes[2], sizes[0], (300, 300), (310, 310)]
+
+
+def test_page_range_before_any_file():
+    with pytest.raises(ValueError):
+        pdfmod.pair_page_ranges([":1", "a.pdf"])
+
+
 def test_cat_nosort_and_default_sort(tmp_path: Path):
     # Create two one-page PDFs with distinct sizes
     chap10 = tmp_path / "chapter10.pdf"

@@ -12,7 +12,7 @@ from libc.stdio cimport sscanf
 # %n records where each name starts and ends, so names can be of any length
 cdef const char *blast_format = " %n%*s%n %n%*s%n\t%f\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%lf\t%f"
 cdef str blast_output = "%s\t%s\t%.2f\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%.2g\t%.7g"
-cdef str bed_output = "%s\t%d\t%d\t%s:%d-%d\t%.2g\t%s"
+cdef str bed_output = "%s\t%d\t%d\t%s:%d-%d\t%.7g\t%s"
 
 
 # Python 2 and 3 differ in str and unicode handling

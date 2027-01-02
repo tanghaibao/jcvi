@@ -2,7 +2,7 @@ import os.path as op
 
 import pytest
 
-from jcvi.formats.bed import BedLine, summary
+from jcvi.formats.bed import BedLine, filter, summary
 
 
 class _Sizes:
@@ -29,3 +29,11 @@ def test_bedline_reverse_complement(strand, expected):
 def test_summary():
     data_dir = op.join(op.dirname(__file__), "data")
     summary([op.join(data_dir, "custom.bed")])
+
+
+def test_filter_minscore_decimal_score(tmp_path):
+    bedfile = tmp_path / "in.bed"
+    bedfile.write_text("chr1\t0\t10\ta\t54.7\t+\nchr1\t0\t10\tb\t55.5\t+\n")
+    outfile = tmp_path / "out.bed"
+    filter([str(bedfile), "--minscore", "55", "-o", str(outfile)])
+    assert outfile.read_text() == "chr1\t0\t10\tb\t55.5\t+\n"

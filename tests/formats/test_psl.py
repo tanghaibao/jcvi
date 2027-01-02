@@ -106,3 +106,22 @@ def test_psl_gff_swap(tmp_path, row, expected):
         )
         for name, start, end, strand, t in expected
     )
+
+
+@pytest.mark.parametrize(
+    "row, expected",
+    [
+        (PSL_ROWS[0], "- 47162263 47163036 2 24,44 0,729"),
+        (PSL_ROWS[1], "- 300 420 2 60,60 0,60"),
+        # Protein query, its block sizes are in amino acids
+        (
+            "50\t0\t0\t0\t0\t0\t1\t100\t+-\tp1\t50\t0\t50\tt1\t1000\t"
+            "200\t450\t2\t20,30,\t0,20,\t550,710,",
+            "- 200 450 2 90,60 0,190",
+        ),
+    ],
+    ids=["translated", "single_strand", "protein"],
+)
+def test_psl_bed12line(row, expected):
+    atoms = PslLine(row).bed12line.split("\t")
+    assert " ".join(atoms[5:8] + atoms[9:]) == expected

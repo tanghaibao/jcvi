@@ -157,3 +157,22 @@ def test_layout_subject(simplefile, capsys):
 def test_layout_unknown_seqid(simplefile):
     with pytest.raises(ValueError, match="q9"):
         run_layout(simplefile, "q1,q9", "s1")
+
+
+def test_batch_scan_self_intrabound():
+    from types import SimpleNamespace
+
+    from jcvi.compara.synteny import batch_scan
+
+    def block(qseqid, sseqid, qi, si):
+        return [
+            SimpleNamespace(
+                qseqid=qseqid, sseqid=sseqid, qi=qi + i, si=si + i, score=100
+            )
+            for i in range(6)
+        ]
+
+    # Both blocks are 50 genes apart in rank, only one is near the diagonal
+    hits = block("chr1", "chr1", 10, 60) + block("chr1", "chr2", 580, 630)
+    clusters = batch_scan(hits, is_self=True)
+    assert [c[0][:2] for c in clusters] == [(580, 630)]

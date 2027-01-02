@@ -19,6 +19,7 @@ section specify which connections to draw.
 e, 0, 1, athaliana.grape.4x1.simple
 """
 
+from itertools import combinations
 import math
 import sys
 from typing import List, Optional
@@ -119,6 +120,20 @@ class Layout(AbstractLayout):
 
 
 MaxSeqids = 16  # above which no labels are written
+MinSpacing = 0.05  # between tracks, below which tracks and labels shrink
+CircleRadius = 0.02
+
+
+def get_track_scale(tracks) -> float:
+    """Get the factor (0-1] that keeps tracks above each other from colliding"""
+    spacing = MinSpacing
+    for a, b in combinations(tracks, 2):
+        overlap = min(max(a.xstart, a.xend), max(b.xstart, b.xend)) - max(
+            min(a.xstart, a.xend), min(b.xstart, b.xend)
+        )
+        if overlap > 0 and a.y != b.y and not (a.rotation or b.rotation):
+            spacing = min(spacing, abs(a.y - b.y))
+    return spacing / MinSpacing
 
 
 def make_circle_name(sid, rev):
@@ -224,9 +239,16 @@ class Track(object):
         plot_circles=True,
         pad=0.03,
         vpad=0.09,
+        scale=1,
     ):
         if self.empty:
             return
+
+        circle_size = 10
+        if scale < 1:
+            pad, vpad = pad * scale, vpad * scale
+            points = self.ax.figure.get_figheight() * 72
+            circle_size = min(circle_size, CircleRadius * scale * points)
 
         y = self.y
         color = self.color
@@ -267,9 +289,10 @@ class Track(object):
                     xx,
                     y + hpad,
                     si,
+                    radius=CircleRadius * scale,
                     fc="w",
                     color=color,
-                    size=10,
+                    size=circle_size,
                     transform=tr,
                 )
 
@@ -428,6 +451,8 @@ class Karyotype(object):
                     logger.error("Size of `%s` is empty. Please check", k)
             t.sizes = sz
 
+        scale = get_track_scale([lo for lo in layout if not lo.empty])
+        height, lw = height * scale, lw * scale
         tracks = []
         for lo in layout:
             if lo.empty:
@@ -443,6 +468,7 @@ class Karyotype(object):
                 keep_chrlabels=keep_chrlabels,
                 plot_label=plot_label,
                 plot_circles=plot_circles,
+                scale=scale,
             )
 
         self.tracks = tracks

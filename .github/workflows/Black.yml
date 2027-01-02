@@ -3,6 +3,8 @@ name: Black Formatting
 on:
   push:
     branches: [main]
+# One at a time on the latest main, so pushes do not collide
+concurrency: black
 jobs:
   black:
     runs-on: ubuntu-latest
@@ -10,6 +12,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: main
       - uses: psf/black@stable
         with:
           options: "--verbose"

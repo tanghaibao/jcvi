@@ -133,3 +133,39 @@ def test_track_gaps(xstart, xend):
         assert sign * (tr.offsets[nxt] - end) == pytest.approx(0.01)
     assert tr.offsets["chr1"] == xstart
     assert ends[-1] == pytest.approx(xend)
+
+
+@pytest.mark.parametrize(
+    "ys,xs,expected",
+    [
+        ((0.8, 0.5, 0.2), (0.1, 0.8), 1),
+        ((0.50, 0.49, 0.48), (0.1, 0.8), 0.2),
+        ((0.50, 0.50), (0.1, 0.8), 1),
+    ],
+)
+def test_get_track_scale(ys, xs, expected):
+    from types import SimpleNamespace
+
+    from jcvi.graphics.karyotype import get_track_scale
+
+    tracks = [SimpleNamespace(y=y, xstart=xs[0], xend=xs[1], rotation=0) for y in ys]
+    assert get_track_scale(tracks) == pytest.approx(expected)
+    # Side by side tracks do not collide
+    tracks = [
+        SimpleNamespace(y=0.5 + i / 100, xstart=i / 2, xend=i / 2 + 0.4, rotation=0)
+        for i in range(2)
+    ]
+    assert get_track_scale(tracks) == 1
+
+
+def test_main_many_tracks(copy_data):
+    # https://github.com/tanghaibao/jcvi/issues/648
+    copy_data(op.join(op.dirname(__file__), "data"))
+    n = 60
+    with open("seqids_many", "w") as fw:
+        fw.write("chr1\n" * n)
+    with open("layout_many", "w") as fw:
+        for i in range(n):
+            print(f"{0.95 - i * 0.015}, .2, .8, 0, , sp{i}, top, grape.bed", file=fw)
+    args = ["seqids_many", "layout_many", "--notex", "--format=png", "--dpi=60"]
+    assert op.exists(karyotype_main(args + ["-o", "many.png"]))

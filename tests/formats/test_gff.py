@@ -83,8 +83,14 @@ def test_parent_key(gff3_line, parent_key, expected):
     assert gff3_line.parent == expected
 
 
-def test_update_attributes_escaped_comma():
-    attrs = "ID=g1;Alias=x%2Cy,z;product=alpha%2C mitochondrial;Dbxref=A:1,B:2"
+@pytest.mark.parametrize(
+    "attrs",
+    [
+        "ID=g1;Alias=x%2Cy,z;product=alpha%2C mitochondrial;Dbxref=A:1,B:2",
+        "ID=g1;Note=first,second%2C third",
+    ],
+)
+def test_update_attributes_escaped_comma(attrs):
     g = GffLine("chr1\tsrc\tgene\t1\t100\t.\t+\t.\t" + attrs)
     g.update_attributes()
     assert g.attributes_text == attrs
@@ -103,3 +109,12 @@ def test_format_add_attribute_multiple_values(tmp_path):
     assert row.split("\t")[8] == (
         "ID=g1;Ontology_term=GO:0008150,GO:0003674;product=alpha%2C beta"
     )
+
+
+def test_format_keeps_multiple_notes(tmp_path):
+    gff = tmp_path / "in.gff"
+    gff.write_text("chr1\tsrc\tgene\t1\t100\t.\t+\t.\tID=g1;Note=first,second\n")
+    out = tmp_path / "out.gff"
+    format([str(gff), f"--outfile={out}"])
+    row = out.read_text().splitlines()[-1]
+    assert row.split("\t")[8] == "ID=g1;Note=first,second"

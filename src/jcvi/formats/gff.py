@@ -66,7 +66,7 @@ reserved_gff_attributes = (
     "Ontology_term",
     "Is_circular",
 )
-multiple_gff_attributes = ("Parent", "Alias", "Dbxref", "Ontology_term")
+multiple_gff_attributes = ("Parent", "Alias", "Note", "Dbxref", "Ontology_term")
 safechars = " /:?~#+!$'@()*[]|"
 VALID_HUMAN_CHROMOSOMES = {
     **{str(i): f"chr{i}" for i in range(1, 23)},

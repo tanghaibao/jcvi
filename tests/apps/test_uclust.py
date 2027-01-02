@@ -30,7 +30,10 @@ def test_consensus(tmp_path):
         ]
 
     store = ClustStore(consensfile)
-    for name, seq, depth in (("read1;size=5;", "ACGTAC", 5), ("read2;size=7;", "ACGA", 7)):
+    for name, seq, depth in (
+        ("read1;size=5;", "ACGTAC", 5),
+        ("read2;size=7;", "ACGA", 7),
+    ):
         expected = np.zeros((len(seq), len(BASES)), dtype=int)
         for i, base in enumerate(seq):
             expected[i, BASES.index(base)] = depth

@@ -2,25 +2,13 @@ name: Black Formatting
 on: [pull_request]
 jobs:
   black:
-    # Only run if not from dependabot AND not from a fork
-    if: ${{ github.actor != 'dependabot[bot]' && github.event.pull_request.head.repo.fork != true }}
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
     steps:
       - uses: actions/checkout@v7
+      # Check only: a commit pushed from here would need approval to run CI
+      - uses: psf/black@stable
         with:
-          ref: ${{ github.sha }}
-          token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Black Code Formatter
-        uses: psf/black@stable
-        with:
-          options: "--verbose"
+          options: "--check --diff"
           src: "."
-      - name: Commit changes
-        if: success()
-        uses: stefanzweifel/git-auto-commit-action@v7
-        id: auto-commit-action
-        with:
-          commit_message: "Style fixes by Black"

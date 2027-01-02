@@ -1037,7 +1037,7 @@ def filter(args):
             continue
         if minaccn and int(b.accn) < minaccn:
             continue
-        if minscore and int(b.score) < minscore:
+        if minscore and float(b.score) < minscore:
             continue
         print(b, file=fw)
         keep.append(span)

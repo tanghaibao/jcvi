@@ -1287,15 +1287,13 @@ def fix(args):
         assert len(atoms) >= 3, "Must be at least 3 columns"
         seqid, start, end = atoms[:3]
         start, end = int(start), int(end)
-        orientation = "+"
         if start > end:
             start, end = end, start
-            orientation = "-"
+            if len(atoms) > 5:
+                atoms[5] = "-"
             nfixed += 1
 
         atoms[1:3] = [str(start), str(end)]
-        if len(atoms) > 6:
-            atoms[6] = orientation
         line = "\t".join(atoms)
         b = BedLine(line)
 
@@ -1306,9 +1304,9 @@ def fix(args):
         ntotal += 1
 
     if nfixed:
-        logger.debug("Total fixed: %s".format(percentage(nfixed, ntotal)))
+        logger.debug("Total fixed: {}".format(percentage(nfixed, ntotal)))
     if nfiltered:
-        logger.debug("Total filtered: %s".format(percentage(nfiltered, ntotal)))
+        logger.debug("Total kept: {}".format(percentage(nfiltered, ntotal)))
 
 
 def some(args):
@@ -1356,7 +1354,7 @@ def some(args):
             print(b, file=fw)
 
     fw.close()
-    logger.debug("Stats: %s features kept.".format(percentage(nkeep, ntotal)))
+    logger.debug("Stats: {} features kept.".format(percentage(nkeep, ntotal)))
 
 
 def uniq(args):

@@ -101,7 +101,7 @@ class ClustStore(BaseFile):
         self.bin = np.fromfile(binfile, dtype=np.uint16)
         assert self.bin.size % NBASES == 0
 
-        self.bin = self.bin.reshape((self.bin.size / NBASES, NBASES))
+        self.bin = self.bin.reshape((self.bin.size // NBASES, NBASES))
         self.index = {}
         fp = open(idxfile)
         for row in fp:
@@ -596,10 +596,10 @@ def consensus(args):
         RAD = stack(S)
 
         if len(data) == 1:  # No computation needed
-            output.append((fname, seq))
+            output.append((fname, cons_seq))
             bins.extend(RAD)
             start = end
-            end += len(seq)
+            end += len(cons_seq)
             indices.append((fname, start, end))
             continue
 

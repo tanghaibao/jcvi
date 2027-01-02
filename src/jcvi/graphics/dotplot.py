@@ -26,6 +26,7 @@ Ghostscript (http://www.ghostscript.com/)
 see more here: http://matplotlib.sourceforge.net/users/usetex.html
 """
 
+from collections import defaultdict
 from copy import deepcopy
 import os.path as op
 from random import sample
@@ -122,7 +123,7 @@ class Palette(dict):
 
 def draw_box(clusters, ax, color="b"):
     for cluster in clusters:
-        xrect, yrect = zip(*cluster)
+        xrect, yrect = list(zip(*cluster))[:2]
         xmin, xmax, ymin, ymax = min(xrect), max(xrect), min(yrect), max(yrect)
         ax.add_patch(
             Rectangle(
@@ -219,6 +220,16 @@ def plot_breaks_and_labels(
     plt.setp(ax.get_xticklabels() + ax.get_yticklabels(), color="gray", size=10)
 
     return xlim, ylim
+
+
+def scan_blocks(data, qbed, sbed):
+    """
+    Find synteny blocks within each pair of chromosomes.
+    """
+    points = defaultdict(list)
+    for qi, si, _ in data:
+        points[qbed[qi].seqid, sbed[si].seqid].append((qi, si, 0))
+    return [cluster for p in points.values() for cluster in batch_scan(p)]
 
 
 def downsample(data, sample_number: int = 10000):
@@ -327,6 +338,7 @@ def dotplot(
             data.append((si, qi, nv))
 
     npairs = len(data)
+    clusters = scan_blocks(data, qbed, sbed) if synteny else []
     data = downsample(data, sample_number=sample_number)
     x, y, c = zip(*data)
 
@@ -338,7 +350,6 @@ def dotplot(
         )
 
     if synteny:
-        clusters = batch_scan(data, qbed, sbed)
         draw_box(clusters, ax)
 
     if cmap_text:

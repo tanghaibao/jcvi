@@ -162,16 +162,10 @@ class PslLine(object):
         check if blockSizes and scores are in the protein space or not
         """
         last = self.blockCount - 1
-        return (
-            (self.tEnd == self.tStarts[last] + 3 * self.blockSizes[last])
-            and self.strand == "+"
-        ) or (
-            (
-                self.tStart
-                == self.tSize - (self.tStarts[last] + 3 * self.blockSizes[last])
-                and self.strand == "-"
-            )
-        )
+        end = self.tStarts[last] + 3 * self.blockSizes[last]
+        if self.strands[1] == "-":
+            return self.tStart == self.tSize - end
+        return self.tEnd == end
 
     def _milliBad(self, ismRNA=False):
         """
@@ -265,7 +259,14 @@ class PslLine(object):
     @property
     def bed12line(self):
         color = "255,0,0"
-        self.blockStarts = ",".join([str(x - self.tStart) for x in self.tStarts])
+        qstrand, tstrand = self.strands
+        # Blocks of protein queries are in amino acids
+        sizes = [x * self._sizeMult for x in self.blockSizes]
+        starts = self.tStarts
+        if tstrand == "-":
+            # Target starts are on the reverse strand
+            starts = [self.tSize - t - b for t, b in zip(starts, sizes)][::-1]
+            sizes = sizes[::-1]
         line = "\t".join(
             str(x)
             for x in (
@@ -274,13 +275,13 @@ class PslLine(object):
                 self.tEnd,
                 self.qName,
                 "{0:.2f}".format(self.pct_id()),
-                self.strand,
+                "+" if qstrand == tstrand else "-",
                 self.tStart,
                 self.tEnd,
                 color,
                 self.blockCount,
-                ",".join(str(bs) for bs in self.blockSizes),
-                self.blockStarts,
+                ",".join(str(x) for x in sizes),
+                ",".join(str(x - self.tStart) for x in starts),
             )
         )
         return line

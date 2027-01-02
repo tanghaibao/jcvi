@@ -33,7 +33,6 @@ from .base import (
     mpl,
     normalize_axes,
     plt,
-    rcParams,
     savefig,
     update_figname,
 )
@@ -245,13 +244,11 @@ class Track(object):
         if self.empty:
             return
 
-        circle_size, label_size = 10, None
+        circle_size = 10
         if scale < 1:
             pad, vpad = pad * scale, vpad * scale
-            points = self.ax.figure.get_figheight() * 72 * scale
-            # Tiny fonts fail to render
-            circle_size = min(circle_size, max(3, CircleRadius * points))
-            label_size = min(rcParams["font.size"], max(3, MinSpacing * points * 0.8))
+            points = self.ax.figure.get_figheight() * 72
+            circle_size = min(circle_size, CircleRadius * scale * points)
 
         y = self.y
         color = self.color
@@ -313,9 +310,7 @@ class Track(object):
                 dx = math.cos(math.radians(self.rotation))
                 if abs(dx) > 0.25:
                     ha = "right" if dx > 0 else "left"
-            ax.text(
-                x, y, label, ha=ha, va="center", color=c, size=label_size, transform=tr
-            )
+            ax.text(x, y, label, ha=ha, va="center", color=c, transform=tr)
 
     def update_offsets(self):
         self.offsets = {}

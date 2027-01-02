@@ -439,9 +439,11 @@ def batch_scan(points, xdist=20, ydist=20, N=5, is_self=False, intrabound=300):
     clusters = []
     for chr_pair in sorted(chr_pair_points.keys()):
         points = chr_pair_points[chr_pair]
+        # The diagonal only runs within a chromosome
+        same_chr = is_self and (not chr_pair or chr_pair[0] == chr_pair[1])
         clusters.extend(
             synteny_scan(
-                points, xdist, ydist, N, is_self=is_self, intrabound=intrabound
+                points, xdist, ydist, N, is_self=same_chr, intrabound=intrabound
             )
         )
 

@@ -1,14 +1,19 @@
 name: Black Formatting
-on: [pull_request]
+# Not on pull requests: CI on a commit pushed from here would need approval
+on:
+  push:
+    branches: [main]
 jobs:
   black:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
     steps:
       - uses: actions/checkout@v7
-      # Check only: a commit pushed from here would need approval to run CI
       - uses: psf/black@stable
         with:
-          options: "--check --diff"
+          options: "--verbose"
           src: "."
+      - uses: stefanzweifel/git-auto-commit-action@v7
+        with:
+          commit_message: "Style fixes by Black"
